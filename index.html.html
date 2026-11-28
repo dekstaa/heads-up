@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f3cff">
+<title>Heads Up!</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud party game, jokey, zero faff
+   IDEA: a game-show card you slap on your forehead
+   PICTURE: the giant word card itself; deck tiles as chunky cards on home
+   COLOUR and TYPE: cobalt field, white cards, green = got it, orange = pass; Bungee + Rubik
+   LAYOUT: home = title + deck grid + settings; play = full-screen word */
+:root{color-scheme:light dark;--bg:light-dark(#1f3cff,#0c1a8a);--card:light-dark(#fff,#f4f5ff);--ink:#10132e;--on:#fff;--ok:#16c06a;--pass:#ff8a00;--soft:rgba(255,255,255,.16)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.word,.big{font-family:Bungee,Impact,sans-serif;font-weight:400;letter-spacing:.01em}
+button,textarea,input{font:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 16px;font-weight:800}
+button:focus-visible,textarea:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.screen{display:none;min-height:100%;padding:max(env(safe-area-inset-top),20px) max(env(safe-area-inset-right),18px) max(env(safe-area-inset-bottom),20px) max(env(safe-area-inset-left),18px)}
+.screen.on{display:flex;flex-direction:column}
+#home{max-width:1000px;margin:0 auto;gap:18px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{font-size:clamp(40px,10vw,64px);line-height:1;margin:0;transform:rotate(-3deg);background:var(--card);color:var(--bg);padding:8px 16px 4px;border-radius:12px;box-shadow:6px 6px 0 #10132e}
+.tag{opacity:.85;max-width:34ch}
+h2{font-size:22px;margin:8px 0 0}
+.decks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.deck{background:var(--card);color:var(--ink);text-align:left;padding:16px;min-height:110px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 5px 0 #10132e;transition:transform .12s}
+.deck:active{transform:translateY(4px);box-shadow:0 1px 0 #10132e}
+.deck b{font-family:Bungee,sans-serif;font-weight:400;font-size:18px;line-height:1.1}
+.deck small{color:#5a5f80}
+.deck.custom{background:var(--pass);color:#10132e}.deck.custom small{color:#10132e}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{background:var(--soft);color:#fff}
+.chip[aria-pressed=true]{background:#fff;color:var(--bg)}
+textarea{width:100%;min-height:140px;border-radius:14px;border:0;padding:12px;font-size:16px;color:var(--ink);background:var(--card)}
+.ghost{background:transparent;color:#fff;border:2px solid var(--soft)}
+.solid{background:#fff;color:var(--bg)}
+.note{font-size:14px;opacity:.8;margin:0}
+/* ready / countdown */
+#ready,#count{align-items:center;justify-content:center;text-align:center;gap:20px}
+.phone{width:150px;height:86px;border:6px solid #fff;border-radius:18px;position:relative;animation:tilt 2.4s ease-in-out infinite}
+.phone::after{content:"";position:absolute;right:8px;top:50%;width:6px;height:6px;border-radius:50%;background:#fff;transform:translateY(-50%)}
+@keyframes tilt{0%,100%{transform:rotate(0)}30%{transform:perspective(300px) rotateX(45deg)}60%{transform:perspective(300px) rotateX(-45deg)}}
+.big{font-size:clamp(90px,30vw,220px);line-height:1}
+/* play */
+#play{padding:0;position:relative;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#play.on{display:grid;grid-template-rows:auto 1fr}
+.hud{display:flex;justify-content:space-between;align-items:center;padding:max(env(safe-area-inset-top),10px) max(env(safe-area-inset-right),18px) 6px max(env(safe-area-inset-left),18px);font-family:Bungee,sans-serif;font-size:clamp(22px,5vw,34px)}
+.hud .t.low{color:#ffd23f;animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.15)}}
+.stage{display:grid;place-items:center;padding:0 4vw max(env(safe-area-inset-bottom),18px)}
+.word{background:var(--card);color:var(--ink);border-radius:24px;padding:4vh 4vw;text-align:center;font-size:clamp(34px,11vw,120px);line-height:1.02;width:100%;height:100%;display:grid;place-items:center;text-wrap:balance;overflow-wrap:anywhere;box-shadow:0 8px 0 #10132e}
+#play.ok{background:var(--ok)}#play.pass{background:var(--pass)}
+#play.ok .word,#play.pass .word{background:transparent;color:#fff;box-shadow:none}
+.taps{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;z-index:2}
+.taps button{background:transparent;border-radius:0;opacity:0}
+.hint{position:absolute;bottom:max(env(safe-area-inset-bottom),8px);left:0;right:0;text-align:center;font-size:13px;opacity:.75;z-index:1}
+.quit{position:absolute;z-index:3;top:max(env(safe-area-inset-top),8px);left:50%;transform:translateX(-50%);background:var(--soft);color:#fff;font-size:13px;min-height:36px;padding:6px 12px}
+/* results */
+#results{max-width:720px;margin:0 auto;gap:14px}
+.score{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.score .big{font-size:clamp(80px,22vw,140px)}
+ol{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+li button{width:100%;text-align:left;display:flex;justify-content:space-between;gap:10px;background:var(--card);color:var(--ink);font-weight:600}
+li button.y{box-shadow:inset 8px 0 0 var(--ok)}li button.n{box-shadow:inset 8px 0 0 var(--pass);color:#6b6f8c;text-decoration:line-through}
+.dialog{position:fixed;inset:0;background:rgba(8,12,50,.7);display:none;place-items:center;padding:18px;z-index:9}
+.dialog.on{display:grid}
+.dialog>div{background:var(--bg);border:3px solid #fff;border-radius:20px;padding:18px;width:min(560px,100%);display:grid;gap:12px}
+@media(prefers-reduced-motion:reduce){.phone,.hud .t.low{animation:none}}
+</style>
+</head>
+<body>
+
+<section id="home" class="screen on">
+  <header>
+    <h1>HEADS UP!</h1>
+    <p class="tag">Phone on forehead. Mates shout clues. Tilt <b>down</b> = got it, tilt <b>up</b> = pass.</p>
+  </header>
+  <div>
+    <h2>Round length</h2>
+    <div class="row" id="times"></div>
+  </div>
+  <div>
+    <h2>Pick a deck</h2>
+    <div class="decks" id="decks"></div>
+  </div>
+  <p class="note">No tilt sensor? Tap the right side for correct, left side to pass. Arrow keys work on a laptop.</p>
+</section>
+
+<section id="ready" class="screen">
+  <h2 id="readyDeck">Deck</h2>
+  <div class="phone" aria-hidden="true"></div>
+  <p>Turn your phone sideways and hold it on your forehead, screen facing out.</p>
+  <button class="solid" id="go">Start</button>
+  <button class="ghost" id="back1">Back</button>
+  <p class="note" id="sensorNote"></p>
+</section>
+
+<section id="count" class="screen"><div class="big" id="countN">3</div><p>On your forehead!</p></section>
+
+<section id="play" class="screen">
+  <div class="hud"><span class="t" id="time">60</span><span id="pts">0</span></div>
+  <div class="stage"><div class="word" id="word">WORD</div></div>
+  <div class="taps"><button id="tapPass" aria-label="Pass"></button><button id="tapOk" aria-label="Correct"></button></div>
+  <button class="quit" id="quit">End round</button>
+  <div class="hint" id="hint"></div>
+</section>
+
+<section id="results" class="screen">
+  <div class="score"><span class="big" id="final">0</span><span id="finalTxt">got it</span></div>
+  <p class="note">Tap a word to flip it if somebody cheated.</p>
+  <ol id="list"></ol>
+  <div class="row">
+    <button class="solid" id="again">Play again</button>
+    <button class="ghost" id="home2">Change deck</button>
+  </div>
+</section>
+
+<div class="dialog" id="customDlg" role="dialog" aria-modal="true" aria-labelledby="cdT">
+  <div>
+    <h2 id="cdT">Your own deck</h2>
+    <p class="note">One word or phrase per line (or commas). Saved on this phone.</p>
+    <textarea id="customTxt" placeholder="Ben's terrible van&#10;Kinder Scout&#10;That one rope"></textarea>
+    <div class="row"><button class="solid" id="cdPlay">Save and play</button><button class="ghost" id="cdClose">Cancel</button></div>
+  </div>
+</div>
+
+<script>
+{
+const DECKS={
+ "Lanch & mountains":"Crampons,Ice axe,Belay device,Carabiner,Harness,Chalk bag,Kinder Scout,Stanage Edge,Ben Nevis,Snowdon,Scafell Pike,Bivvy bag,Head torch,Map and compass,Bog,Scrambling,Abseil,Prusik knot,Figure of eight,Rope burn,Kendal Mint Cake,Trangia,Wild camping,Summit selfie,False summit,Mountain rescue,Gaiters,Walking poles,Sheep,Trig point,Bothy,Munro,Boulder pad,Gear swap,Minibus,Kit list,Pub after,Peak District,Lake District,Snow hole,Avalanche,Dehydrated meal,Blister,Leading a route,Top rope,Dyno,Crux,Sandbagged,Choss,Send it",
+ "Memes & internet":"Rickroll,Distracted boyfriend,This is fine,Doge,Grumpy cat,Stonks,Big chungus,Among Us,Sus,Rizz,Skibidi,Touch grass,Ratio,Main character,NPC,Gigachad,Trollface,Harambe,Nyan Cat,Dab,Planking,Ice bucket challenge,Harlem Shake,Gangnam Style,Hide the pain Harold,Woman yelling at cat,Shrek,Bonk,Vibe check,Ok boomer,Keyboard cat,Pepe,Galaxy brain,Surprised Pikachu,Loss,Caught in 4K,No cap,Let him cook,Delulu,Brainrot",
+ "Workshop & engineering":"Angle grinder,Torque wrench,Pillar drill,Lathe,Milling machine,3D printer,Soldering iron,Multimeter,Duct tape,WD-40,Cable tie,Spirit level,Stud finder,Hot glue gun,Jigsaw,Belt sander,Vernier caliper,Allen key,Tolerance,Friction,Bearing,Gearbox,Hydraulics,CAD,Factor of safety,Stress concentration,Welding,Rivet,Thread lock,Spring,Pulley,Lever,Fulcrum,Raspberry Pi,Arduino,Short circuit,Measure twice cut once,IKEA instructions,Spare screw,Bodge",
+ "Films":"Titanic,Jurassic Park,Shrek,Star Wars,The Matrix,Jaws,Frozen,Toy Story,Home Alone,The Lion King,Inception,Back to the Future,Finding Nemo,Rocky,Gladiator,Harry Potter,Barbie,Oppenheimer,Paddington,Love Actually,Top Gun,Mamma Mia,The Shining,Ghostbusters,Up,Avatar,Grease,ET,The Godfather,Die Hard,Mean Girls,Hot Fuzz,Shaun of the Dead,Mrs Doubtfire,Free Solo,Touching the Void,Everest,127 Hours,Cliffhanger,Interstellar",
+ "Animals":"Penguin,Giraffe,Kangaroo,Octopus,Sloth,Flamingo,Hedgehog,Platypus,Llama,Goat,Shark,Elephant,Chameleon,Owl,Squirrel,Badger,Puffin,Seagull,Crab,Jellyfish,Gorilla,Panda,Koala,Cheetah,Snake,Frog,Bat,Beaver,Moose,Walrus,Narwhal,Peacock,Hamster,Pigeon,Horse,Cow,Duck,Lobster,Capybara,Axolotl",
+ "Actions (act it out)":"Swimming,Juggling,Brushing teeth,Driving,Skiing,Climbing a ladder,Fishing,Bowling,Riding a horse,Doing yoga,Tightrope walking,Surfing,Playing guitar,Boxing,Sneezing,Flossing,Changing a nappy,Ironing,Crying,Sleepwalking,Mowing the lawn,Taking a selfie,Walking a dog,Rowing,Golf swing,Karate,Ballet,Archery,Chopping wood,Jump rope,Typing,Bungee jumping,Milking a cow,Sumo wrestling,Hula hoop,Conducting an orchestra,Belaying,Pitching a tent,Rock climbing,Abseiling",
+ "Food & drink":"Pizza,Sushi,Full English,Fish and chips,Yorkshire pudding,Henderson's Relish,Marmite,Pot Noodle,Cheese toastie,Pasty,Chicken tikka masala,Kebab,Pancake,Spaghetti,Tacos,Burger,Avocado,Banana,Pineapple,Coconut,Crumpet,Scone,Doughnut,Popcorn,Cup of tea,Espresso,Pint,Prosecco,Gin and tonic,Haggis,Black pudding,Sunday roast,Trifle,Jelly,Porridge,Cornflakes,Sriracha,Garlic bread,Nandos,Greggs",
+ "Great British culture":"Queuing,Saying sorry,Weather small talk,Bake Off,Love Island,Gavin and Stacey,Only Fools and Horses,The Office,Mr Bean,Wallace and Gromit,Doctor Who,Monty Python,Strictly,Gogglebox,Bonfire Night,Pancake Day,Boxing Day,Panto,Morris dancing,Cheese rolling,Glastonbury,Wimbledon,Eurovision nul points,Double-decker bus,Red phone box,Black cab,Corgi,Beefeater,Bank holiday,Car boot sale,Pub quiz,Meal deal,Wetherspoons,Cockney rhyming slang,Arctic Monkeys,Oasis,Spice Girls,The Beatles,The Full Monty,Sheffield steel,Northern Rail delay,Blue Peter badge,Hot water bottle,Separate taps,Roundabout,Fry-up hangover,Builder's tea,Chippy tea",
+ "Chile":"Empanada de pino,Completo,Pisco sour,Terremoto,Mote con huesillo,Sopaipilla,Choripán,Asado,Marraqueta,Pebre,Manjar,Palta,Once,Cueca,Fiestas Patrias,Fonda,Huaso,Moai,Easter Island,Torres del Paine,Atacama Desert,Valparaíso,Santiago,The Andes,Patagonia,Chiloé,Tierra del Fuego,Pablo Neruda,Gabriela Mistral,Víctor Jara,Condor,Humboldt penguin,Pudú,Copihue,Carménère,Copper mine,Earthquake,Volcano,Mapuche,Cachai,Po,Viña del Mar festival,Colo-Colo,Alexis Sánchez,2010 miners rescue,Lapis lazuli,Llama in the desert,Stargazing observatory",
+ "Lithuania":"Cepelinai,Šaltibarščiai (pink soup),Kibinai,Šakotis,Kugelis,Rye bread,Gira,Basketball,Arvydas Sabonis,Žalgiris,Vilnius,Kaunas,Klaipėda,Trakai Castle,Hill of Crosses,Curonian Spit,Gediminas Tower,Užupis,The Baltic Way,Amber,Storks,Vytis,Kūčios,Užgavėnės,Joninės,Kaziuko mugė,Song festival,Sutartinės,Pirtis (sauna),Mushroom picking,Berry picking,Labas,Ačiū,Perkūnas,Grand Duchy,Basketball hoop on a barn,Ice fishing,Vilnius TV Tower,Dunes,Baltic Sea,Lithuanian grandma,Žemaitija,Cold winter,Midsummer wreath,Fern flower",
+ "Germany":"Bratwurst,Currywurst,Pretzel,Sauerkraut,Schnitzel,Spätzle,Döner kebab,Black Forest gâteau,Haribo,Apfelschorle,Oktoberfest,Lederhosen,Dirndl,Beer stein,Glühwein,Christmas market,Advent calendar,Karneval,Autobahn,Neuschwanstein,Brandenburg Gate,Berlin Wall,Berghain,Techno,Kraftwerk,Rammstein,Beethoven,Einstein,Brothers Grimm,Hansel and Gretel,Cuckoo clock,VW Beetle,Porsche,Bayern Munich,Bundesliga,Pfand bottle return,Shops shut on Sunday,Socks and sandals,Punctuality,Paperwork,Schadenfreude,Wanderlust,Feierabend,The Rhine,Zugspitze,Hamburg,Munich,Berlin",
+ "Places":"Paris,New York,Tokyo,Sheffield,London,Rome,Egypt,Australia,Antarctica,The Moon,Mount Everest,Grand Canyon,Eiffel Tower,Stonehenge,Big Ben,Disneyland,Las Vegas,Venice,Iceland,Chile,Patagonia,Atacama Desert,Machu Picchu,The Sahara,Amazon rainforest,Niagara Falls,Hollywood,Ibiza,Blackpool,Scotland,Wales,The Alps,Yosemite,Hawaii,Dubai,North Pole,IKEA,Airport,Hospital,Library"
+};
+DECKS["Four-nation mash-up"]=["Great British culture","Chile","Lithuania","Germany"].flatMap(k=>DECKS[k].split(',')).join(',');
+const ALL=()=>[...new Set(Object.keys(DECKS).flatMap(k=>DECKS[k].split(',')))];
+const TIMES=[30,60,90,120];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('hu_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('hu_'+k,JSON.stringify(v))}catch(e){}}};
+let roundTime=store.get('time',60),custom=store.get('custom',''),deckName='',pool=[],used=[],cur=null,res=[],score=0,left=0,timer=null,locked=false,armed=true,lastFlip=0,sensor=false,wake=null,ac=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const show=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));scrollTo(0,0)};
+const words=name=>name==='Your deck'?custom.split(/[\n,]+/).map(s=>s.trim()).filter(Boolean):DECKS[name].split(',');
+
+function renderHome(){
+  $('times').innerHTML=TIMES.map(t=>`<button class="chip" aria-pressed="${t===roundTime}" data-t="${t}">${t}s</button>`).join('');
+  const n=words('Your deck').length;
+  $('decks').innerHTML=Object.keys(DECKS).map(k=>`<button class="deck" data-d="${esc(k)}"><b>${esc(k)}</b><small>${DECKS[k].split(',').length} cards</small></button>`).join('')+
+   `<button class="deck custom" data-d="Your deck"><b>Your deck</b><small>${n?n+' cards · tap to edit':'Make your own'}</small></button>`+
+   `<button class="deck" data-d="Mix it up"><b>Mix it up</b><small>Everything shuffled</small></button>`;
+}
+$('times').addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(!t)return;roundTime=+t.dataset.t;store.set('time',roundTime);renderHome()});
+$('decks').addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(!d)return;
+  if(d.dataset.d==='Your deck'){$('customTxt').value=custom;$('customDlg').classList.add('on');$('customTxt').focus();return}
+  pick(d.dataset.d)});
+$('cdClose').onclick=()=>$('customDlg').classList.remove('on');
+$('cdPlay').onclick=()=>{custom=$('customTxt').value;store.set('custom',custom);$('customDlg').classList.remove('on');renderHome();if(words('Your deck').length)pick('Your deck')};
+
+function pick(name){
+  deckName=name;
+  const all=name==='Mix it up'?ALL():words(name);
+  pool=shuffle([...all]);
+  $('readyDeck').textContent=name;
+  $('sensorNote').textContent='';
+  show('ready');
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+
+// --- sound + buzz
+function beep(f,d=.12,type='sine',v=.25){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+
+// --- tilt: z = how much the screen faces the ceiling (+1) or floor (-1)
+function handleZ(z){
+  sensor=true;
+  if(!$('play').classList.contains('on')||locked)return;
+  if(Math.abs(z)<.35){armed=true;return}
+  if(!armed||Date.now()-lastFlip<700)return;
+  if(z<-.62)answer(true);else if(z>.62)answer(false);
+}
+let gotOrient=false;
+function onTilt(e){
+  if(e.beta==null)return;gotOrient=true;
+  const r=Math.PI/180;handleZ(Math.cos(e.beta*r)*Math.cos(e.gamma*r));
+}
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function onMotion(e){
+  if(gotOrient)return;const g=e.accelerationIncludingGravity;if(!g||g.z==null)return;
+  handleZ(Math.max(-1,Math.min(1,(isIOS?-g.z:g.z)/9.81)));
+}
+async function enableSensors(){
+  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')await DeviceOrientationEvent.requestPermission()}catch(e){}
+  try{if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function')await DeviceMotionEvent.requestPermission()}catch(e){}
+  window.addEventListener('deviceorientation',onTilt);
+  window.addEventListener('devicemotion',onMotion);
+}
+
+$('go').onclick=async()=>{
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  await enableSensors();
+  try{await document.documentElement.requestFullscreen()}catch(e){}
+  try{await screen.orientation.lock('landscape')}catch(e){}
+  try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+  countdown();
+};
+$('back1').onclick=()=>show('home');
+
+function countdown(){
+  show('count');let n=3;$('countN').textContent=n;beep(520);
+  const iv=setInterval(()=>{n--;if(n>0){$('countN').textContent=n;beep(520)}else{clearInterval(iv);beep(880,.25);start()}},1000);
+}
+function start(){
+  res=[];score=0;left=roundTime;locked=false;armed=false;lastFlip=Date.now();
+  $('pts').textContent=0;$('time').textContent=left;$('time').classList.remove('low');
+  $('hint').textContent=sensor?'':'Tap right = got it · tap left = pass';
+  show('play');next();
+  clearInterval(timer);
+  timer=setInterval(()=>{left--;$('time').textContent=left;
+    if(left<=5&&left>0){$('time').classList.add('low');beep(660,.08,'square',.12)}
+    if(left<=0)finish()},1000);
+  setTimeout(()=>{$('hint').textContent=sensor?'':(location.protocol==='https:'?'Tilt blocked in this view (open the page directly) · tap right = got it, left = pass':'Tilt needs an https:// page · tap right = got it, left = pass')},1500);
+}
+function next(){
+  if(!pool.length)pool=shuffle([...(deckName==='Mix it up'?ALL():words(deckName))]);
+  cur=pool.pop();$('word').textContent=cur;
+}
+function answer(ok){
+  if(locked)return;locked=true;armed=false;lastFlip=Date.now();
+  res.push({w:cur,ok});if(ok)score++;$('pts').textContent=score;
+  const p=$('play');p.classList.add(ok?'ok':'pass');$('word').textContent=ok?'CORRECT!':'PASS';
+  if(ok){beep(880,.1);setTimeout(()=>beep(1320,.18),90);buzz(60)}else{beep(220,.25,'sawtooth',.15);buzz([30,40,30])}
+  setTimeout(()=>{p.classList.remove('ok','pass');if(left>0){next();locked=false}},800);
+}
+function finish(){
+  clearInterval(timer);locked=true;beep(300,.5,'square',.2);buzz(400);
+  if(cur&&res[res.length-1]?.w!==cur&&!$('play').classList.contains('ok')&&!$('play').classList.contains('pass'))res.push({w:cur,ok:false});
+  try{wake&&wake.release()}catch(e){}
+  try{screen.orientation.unlock()}catch(e){}
+  try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}
+  setTimeout(renderResults,500);
+}
+function renderResults(){
+  score=res.filter(r=>r.ok).length;
+  $('final').textContent=score;
+  $('finalTxt').textContent=score===1?'got it':score===0?'... oof':'got';
+  $('list').innerHTML=res.map((r,i)=>`<li><button class="${r.ok?'y':'n'}" data-i="${i}"><span>${esc(r.w)}</span><span>${r.ok?'✓':'pass'}</span></button></li>`).join('')||'<li class="note">Nothing played.</li>';
+  show('results');
+}
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;res[b.dataset.i].ok=!res[b.dataset.i].ok;renderResults()});
+$('tapOk').onclick=()=>answer(true);
+$('tapPass').onclick=()=>answer(false);
+$('quit').onclick=()=>{left=0;finish()};
+$('again').onclick=()=>{if(!pool.length)pick(deckName);countdown()};
+$('home2').onclick=()=>{renderHome();show('home')};
+document.addEventListener('keydown',e=>{
+  if(!$('play').classList.contains('on'))return;
+  if(e.key==='ArrowRight'||e.key==='ArrowDown'||e.key===' ')answer(true);
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp')answer(false);
+});
+renderHome();
+}
+</script>
+</body>
+</html>
